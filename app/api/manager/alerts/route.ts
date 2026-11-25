@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Order } from '@/lib/models/Order'
 import { Recette } from '@/lib/models/Recette'
 import { PlanningValidation } from '@/lib/models/PlanningValidation'
+import { TillMenuAudit } from '@/lib/models/TillMenuAudit'
 import { failJson as fail, requireManager } from '@/lib/managerAuth'
 import { addDays, dayOf, startOfDay } from '@/lib/reportTime'
 import { deadlineAt, nextMondays, readDeadlineSetting } from '@/lib/planningDeadline'
@@ -12,6 +13,7 @@ import {
   buildReport,
   computeAlerts,
   THRESHOLDS,
+  type AlertMenuPrice,
   type AlertOrder,
   type AlertPlanningWeek,
   type AlertRecette,
@@ -132,7 +134,14 @@ export async function GET(req: NextRequest) {
     // The two service days before today: planned, not validated, deadline gone by.
     const attendance = await loadAlertDays(alertDates(today))
 
-    const report = buildReport(computeAlerts({ orders, recettes, planning, attendance, now, todayStart }), { since })
+    // Prices changed from a caisse today (the audit rows that carry the hourly alert flag).
+    const menuPrices = (await TillMenuAudit.find({ priceAlert: true, at: { $gte: todayStart } })
+      .select('at itemName priceFrom priceTo deviceName claimedBy')
+      .sort({ at: -1 })
+      .limit(20)
+      .lean()) as unknown as AlertMenuPrice[]
+
+    const report = buildReport(computeAlerts({ orders, recettes, planning, attendance, menuPrices, now, todayStart }), { since })
 
     return NextResponse.json(
       {

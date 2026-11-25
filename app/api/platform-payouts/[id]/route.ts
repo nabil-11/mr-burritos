@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/mongodb'
 import { Order } from '@/lib/models/Order'
 import { PlatformPayout } from '@/lib/models/PlatformPayout'
-import { requireAuth } from '@/lib/auth'
+import { requireStaff } from '@/lib/staffAuth'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -20,7 +20,8 @@ type Ctx = { params: Promise<{ id: string }> }
  */
 export async function DELETE(req: NextRequest, { params }: Ctx) {
   try {
-    requireAuth(req)
+    const who = await requireStaff(req)
+    if (who instanceof Response) return who
     await connectDB()
     const { id } = await params
     const payout = await PlatformPayout.findById(id)

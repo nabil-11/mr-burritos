@@ -8,6 +8,10 @@ const CORS_HEADERS = {
 
 // Next 16 renamed the middleware convention to proxy; the behaviour is unchanged.
 export function proxy(req: NextRequest) {
+  // The caisse sync API is called from the till's main process, never from a browser page:
+  // no CORS headers, and no preflight answered on its behalf.
+  if (req.nextUrl.pathname.startsWith('/api/till/')) return NextResponse.next()
+
   // Handle preflight — browser sends OPTIONS before every cross-origin request
   if (req.method === 'OPTIONS') {
     return new NextResponse(null, { status: 204, headers: CORS_HEADERS })

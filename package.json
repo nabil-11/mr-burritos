@@ -15,6 +15,8 @@
     "check:team": "tsx scripts/check-team.ts",
     "check:attendance": "tsx scripts/check-attendance.ts",
     "check:write": "tsx scripts/check-manager-write.ts",
+    "revoke-till-device": "tsx scripts/revoke-till-device.ts",
+    "check:till-sync": "node scripts/check-till-sync.mjs",
     "promo-card": "tsx scripts/generate-promo-card.ts",
     "flyers": "tsx scripts/generate-flyers.ts"
   },

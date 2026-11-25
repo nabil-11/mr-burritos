@@ -1,5 +1,6 @@
 import mongoose, { Schema, model, models } from 'mongoose'
 import { PAYOUT_METHODS } from '../platformSettlement'
+import { TillAuthorSchema } from '../till/author'
 
 /**
  * Un versement de plateforme : le virement Glovo du lundi, l'espèce remise par
@@ -38,6 +39,12 @@ const PlatformPayoutSchema = new Schema(
     reference: { type: String, default: '', trim: true },
     note: { type: String, default: '' },
     recordedBy: { type: String, default: '' },
+    // Posés seulement par /api/till/push : la caisse qui l'a envoyé, et la date
+    // à laquelle elle l'a annulé (un versement annulé à la caisse n'est pas
+    // supprimé ici : il est marqué).
+    author: { type: TillAuthorSchema },
+    reversedAt: { type: Date },
+    reversedBy: { type: String },
   },
   { timestamps: true }
 )

@@ -1,5 +1,6 @@
 import mongoose, { Schema, model, models } from 'mongoose'
 import { MOVEMENT_KINDS } from '../movementKinds'
+import { TillAuthorSchema } from '../till/author'
 
 /**
  * A recette is one till session.
@@ -114,6 +115,10 @@ const MovementSchema = new Schema({
   // Saisi après la clôture, par une correction : `createdAt` dit quand l'argent
   // a bougé, celui-ci quand on l'a écrit.
   addedLater: { type: Date, default: null },
+  // Venu de la caisse (/api/till/push) : quelle caisse l'a écrit, et le motif
+  // d'une annulation. Absents de tout le reste.
+  author: { type: TillAuthorSchema },
+  cancelReason: { type: String },
 })
 
 /**
@@ -174,6 +179,15 @@ const RecetteSchema = new Schema(
     totals: { type: TotalsSchema, default: null },
     /** Le journal des corrections, de la plus ancienne à la plus récente. */
     corrections: { type: [CorrectionSchema], default: [] },
+    // Posés seulement par /api/till/push. `totals` reste ce que la caisse a figé,
+    // tel quel ; `tillCheck` est la contre-vérification du serveur (ses propres
+    // totaux, les écarts éventuels) — jamais une réécriture. `localNumber` : le
+    // numéro de la caisse quand `number` a dû être changé pour ne pas entrer en
+    // collision avec un numéro du serveur.
+    localNumber: { type: String },
+    author: { type: TillAuthorSchema },
+    pushedAt: { type: Date },
+    tillCheck: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 )

@@ -4,7 +4,7 @@ import { connectDB } from '@/lib/mongodb'
 import { Order } from '@/lib/models/Order'
 import { PlatformPayout } from '@/lib/models/PlatformPayout'
 import { DeliveryCompany } from '@/lib/models/DeliveryCompany'
-import { requireAuth } from '@/lib/auth'
+import { requireStaff } from '@/lib/staffAuth'
 import { callerFrom } from '@/lib/caisseCaller'
 import {
   ageInDays,
@@ -108,6 +108,9 @@ interface CompanyRow {
 
 export async function GET(req: NextRequest) {
   try {
+    // Receivables and payouts are takings: staff, manager or admin only (never anonymous, never a delivery rider).
+    const who = await requireStaff(req)
+    if (who instanceof Response) return who
     await connectDB()
     const { searchParams } = new URL(req.url)
     const company = text(searchParams.get('company'), 60)
@@ -136,6 +139,9 @@ export async function GET(req: NextRequest) {
         { _id: unknown; name?: string; commission?: number; isActive?: boolean }[]
       >,
       PlatformPayout.find({
+        // Un versement annulé à la caisse (lib/till/push) est marqué, pas supprimé :
+        // il ne compte plus. `null` retient aussi les documents sans le champ.
+        reversedAt: null,
         ...(company ? { 'company.name': company } : {}),
         ...(period.from || period.to
           ? {
@@ -268,7 +274,8 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const auth = requireAuth(req)
+    const auth = await requireStaff(req)
+    if (auth instanceof Response) return auth
     await connectDB()
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
     if (!body) return NextResponse.json({ error: 'Requête illisible' }, { status: 400 })

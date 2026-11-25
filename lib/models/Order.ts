@@ -1,5 +1,6 @@
 import mongoose, { Schema, model, models } from 'mongoose'
 import { DEFAULT_ORDER_SOURCE, ORDER_SOURCES } from '../orderSource'
+import { TillAuthorSchema } from '../till/author'
 
 const OrderItemSchema = new Schema(
   {
@@ -96,6 +97,8 @@ const OrderSchema = new Schema(
       payout: { type: Schema.Types.ObjectId, ref: 'PlatformPayout', default: null },
       /** Sa référence, recopiée pour rester lisible sans jointure : « Glovo S38 ». */
       payoutRef: { type: String, default: '' },
+      /** Posé seulement par /api/till/push : le pointage de la caisse qui a réglé cette commande sans versement. */
+      tillPointage: { type: Schema.Types.ObjectId },
     },
     deliveryFee: { type: Number, default: 0, min: 0, max: 10 },
     // Le quartier choisi sur le site (lib/commerce), d'où vient le frais.
@@ -152,6 +155,29 @@ const OrderSchema = new Schema(
     // another one. `null` means no session was open when it came in — a sale is
     // never blocked for want of an open till.
     recette: { type: Schema.Types.ObjectId, ref: 'Recette', default: null, index: true },
+    // Posés seulement par /api/till/push (lib/till) : une commande venue de la
+    // caisse garde le numéro qu'elle y porte ; s'il était déjà pris sur le
+    // serveur, `orderNumber` est un numéro du serveur et `localNumber` celui
+    // du ticket papier. `author` dit quelle caisse l'a poussée.
+    localNumber: { type: String },
+    author: { type: TillAuthorSchema },
+    // Ce que la caisse a fait de la commande (préparée, annulée…), une ligne par
+    // geste. `default: undefined` : une commande du site ne porte pas de tableau vide.
+    tillEvents: {
+      type: [
+        new Schema(
+          {
+            kind: { type: String, required: true },
+            at: { type: Date, required: true },
+            by: { type: String, default: '' },
+            deviceId: { type: Schema.Types.ObjectId },
+            reason: { type: String, default: '' },
+          },
+          { _id: false }
+        ),
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true }
 )

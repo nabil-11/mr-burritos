@@ -49,6 +49,7 @@ export type AlertKind =
   | 'recette.correction'
   | 'planning.not_validated'
   | 'attendance.not_validated'
+  | 'menu.price_changed'
 
 export type AlertSeverity = 'critical' | 'warning' | 'info'
 
@@ -146,6 +147,17 @@ export interface AlertAttendanceDay {
   deadlineTime: string
 }
 
+/** A price changed from a caisse (TillMenuAudit row flagged priceAlert — at most one an hour). */
+export interface AlertMenuPrice {
+  _id: unknown
+  at?: DateLike
+  itemName?: string
+  priceFrom?: number
+  priceTo?: number
+  deviceName?: string
+  claimedBy?: string
+}
+
 export interface AlertInput {
   orders: AlertOrder[]
   recettes: AlertRecette[]
@@ -153,6 +165,8 @@ export interface AlertInput {
   planning?: AlertPlanningWeek | null
   /** The last service days' attendance, when the route read it. Unset: no attendance alert. */
   attendance?: AlertAttendanceDay[] | null
+  /** Prices changed from a caisse, when the route read them. Unset: no menu alert. */
+  menuPrices?: AlertMenuPrice[] | null
   now: Date
   /**
    * When set, the « today » kinds (everything except pending_stale and late,
@@ -439,6 +453,25 @@ function attendanceAlert(day: AlertAttendanceDay, now: Date): Alert[] {
   ]
 }
 
+/** A price changed from a caisse. A « today » kind: only counts from the start of the window. */
+function menuPriceAlert(row: AlertMenuPrice, windowStart: number | null): Alert[] {
+  const at = ms(row.at)
+  if (at === null || (windowStart !== null && at < windowStart)) return []
+  const name = (row.itemName || 'Article').slice(0, 80)
+  const who = [row.deviceName, row.claimedBy].filter(Boolean).join(' / ')
+  return [
+    {
+      id: `menu.price_changed:${String(row._id)}`,
+      kind: 'menu.price_changed',
+      severity: 'warning',
+      title: 'Prix modifié depuis une caisse',
+      message: `${name} : ${formatDT(row.priceFrom ?? 0)} -> ${formatDT(row.priceTo ?? 0)}${who ? ` (${who})` : ''}`,
+      at: iso(at),
+      meta: { itemName: name, from: row.priceFrom ?? null, to: row.priceTo ?? null, device: row.deviceName ?? null },
+    },
+  ]
+}
+
 /** Severity (critical first), then newest first; the id settles ties so the order is stable. */
 export function compareAlerts(a: Alert, b: Alert): number {
   return (
@@ -449,7 +482,7 @@ export function compareAlerts(a: Alert, b: Alert): number {
 }
 
 /** Every alert the given documents raise, sorted. Same input, same output — ids included. */
-export function computeAlerts({ orders, recettes, planning = null, attendance = null, now, todayStart = null }: AlertInput): Alert[] {
+export function computeAlerts({ orders, recettes, planning = null, attendance = null, menuPrices = null, now, todayStart = null }: AlertInput): Alert[] {
   const nowMs = now.getTime()
   const windowStart = todayStart ? todayStart.getTime() : null
   const alerts: Alert[] = []
@@ -457,6 +490,7 @@ export function computeAlerts({ orders, recettes, planning = null, attendance = 
   for (const r of recettes) alerts.push(...recetteAlerts(r, windowStart))
   if (planning) alerts.push(...planningAlert(planning, now))
   for (const d of attendance ?? []) alerts.push(...attendanceAlert(d, now))
+  for (const row of menuPrices ?? []) alerts.push(...menuPriceAlert(row, windowStart))
   return alerts.sort(compareAlerts)
 }
 

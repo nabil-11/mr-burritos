@@ -3,6 +3,16 @@ import bcrypt from 'bcryptjs'
 import { connectDB } from '@/lib/mongodb'
 import { User } from '@/lib/models/User'
 import { signToken } from '@/lib/auth'
+import { clientIp } from '@/lib/till/http'
+import { hashKey, hit, reset } from '@/lib/till/rateLimit'
+
+// Attempts are counted before the password is hashed-compared, per address and per email.
+const WINDOW_SEC = 15 * 60
+const PER_IP = 60
+const PER_EMAIL = 10
+
+const tooMany = (retryAfter: number) =>
+  NextResponse.json({ error: 'Trop de tentatives, réessayez plus tard', code: 'rate_limited', retryAfter }, { status: 429, headers: { ...CORS, 'Retry-After': String(retryAfter) } })
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -19,12 +29,23 @@ export async function POST(req: NextRequest) {
     await connectDB()
     const { email, password } = await req.json()
 
+    // No address known (no proxy header): the per-address limit would be one bucket for everybody, so it is skipped.
+    const addr = clientIp(req)
+    if (addr !== 'unknown') {
+      const byIp = await hit(`login-ip:${addr}`, PER_IP, WINDOW_SEC)
+      if (!byIp.ok) return tooMany(byIp.retryAfter)
+    }
+    const emailKey = `login-email:${hashKey(String(email ?? '').toLowerCase())}`
+    const byEmail = await hit(emailKey, PER_EMAIL, WINDOW_SEC)
+    if (!byEmail.ok) return tooMany(byEmail.retryAfter)
+
     const user = await User.findOne({ email: email.toLowerCase(), isActive: true })
     if (!user) return NextResponse.json({ error: 'Identifiants invalides' }, { status: 401, headers: CORS })
 
     const valid = await bcrypt.compare(password, user.password)
     if (!valid) return NextResponse.json({ error: 'Identifiants invalides' }, { status: 401, headers: CORS })
 
+    await reset(emailKey, WINDOW_SEC)
     const token = signToken({ userId: user._id.toString(), email: user.email, role: user.role })
 
     const res = NextResponse.json(
