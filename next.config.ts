@@ -27,6 +27,15 @@ const nextConfig: NextConfig = {
         source: '/updates/caisse/manifest.json',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
+      // The customer app's newest version (written by its `npm run release`). The app
+      // reads it from its own origin, hence the CORS header.
+      {
+        source: '/updates/client.json',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+      },
       // The installed tills' pointer to the newest installer (electron-updater),
       // written by the till's `npm run dist` next to the installer itself.
       {

@@ -251,6 +251,13 @@ h1 span{display:block;white-space:nowrap}
 
 .ghost{display:inline-flex;align-items:center;text-decoration:none}
 /* ── Ils en parlent ── */
+.app{background:var(--paper);color:var(--ink);padding-bottom:0}
+.app .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(26px,5vw,80px);align-items:center}
+.app .wrap>div{padding-bottom:clamp(56px,7vw,104px)}
+.app .big{font-size:clamp(18px,2vw,22px);font-weight:600;max-width:30em;margin:16px 0 26px}
+.app .small{color:var(--hush);font-size:15px;max-width:34em;margin-top:14px}
+.app img{width:300px;height:auto;justify-self:center;align-self:end;border:9px solid #000;border-bottom:0;border-radius:42px 42px 0 0;box-shadow:0 0 0 2px #4a3f37}
+@media(max-width:800px){.app .wrap{grid-template-columns:minmax(0,1fr);gap:0}.app .wrap>div{padding-bottom:36px}.app img{width:250px}}
 .said{background:var(--paper);color:var(--ink)}
 .said .note{display:flex;align-items:center;gap:14px;font-weight:700;margin-top:10px}.said .note b{font:400 56px/1 var(--mark)}
 .said ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px clamp(24px,4vw,56px);margin:30px 0 18px}

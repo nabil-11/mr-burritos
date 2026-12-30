@@ -136,6 +136,11 @@ export default function Footer() {
                 <TrackOrderLink className="inline-flex items-center min-h-11 text-muted-foreground hover:text-brand transition-colors" />
               </li>
               <li>
+                <Link href="/#application" className="inline-flex items-center min-h-11 text-muted-foreground hover:text-brand transition-colors">
+                  Application Android
+                </Link>
+              </li>
+              <li>
                 <Link href="/avis" className="inline-flex items-center min-h-11 text-muted-foreground hover:text-brand transition-colors">
                   Avis clients
                 </Link>

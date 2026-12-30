@@ -14,6 +14,8 @@ import plank from '@/components/website/kitchen/img/table.webp'
 import tacosCut from '@/components/website/kitchen/img/tacos.webp'
 import burritoRight from '@/components/website/kitchen/img/burritoR.webp'
 import burritoLeft from '@/components/website/kitchen/img/burritoL.webp'
+import appScreen from '@/components/website/kitchen/img/application.webp'
+import clientApp from '@/lib/client-app.json'
 import { getBuilderCategories } from '@/lib/builder'
 import { getHomeStats, getReviewSummary, getTopSellers } from '@/lib/stats'
 import { OPENING_HOURS, PREP_MINUTES, hourGroups } from '@/lib/hours'
@@ -241,6 +243,23 @@ export default async function HomePage() {
             <p>Dès que vous commandez, chaque étape s’affiche en direct sur votre téléphone.</p>
             <TrackOrderLink className="ghost" label="Suivre ma commande" />
           </div>
+        </div>
+      </section>
+
+      {/* ── L'APPLICATION ─────────────────────────────────────────────────
+          Version et taille viennent de lib/client-app.json, écrit avec l'APK
+          par `npm run release` dans mr-burritos-app. */}
+      <section className="band app scroll-mt-16" id="application">
+        <TornEdge color="var(--paper)" seed={311} />
+        <div className="wrap">
+          <div>
+            <h2>Gardez-nous dans la poche</h2>
+            <p className="big">Vos recettes sont gardées, votre adresse est déjà remplie, et la même commande repart en deux gestes. Toujours à {PROMO}.</p>
+            <a className="go hot" href={clientApp.href} download>Télécharger pour Android</a>
+            <p className="small">Version {clientApp.version}, {clientApp.size}. Android demandera d’autoriser l’installation depuis votre navigateur, car l’application vient de notre site et non du Play Store.</p>
+            <p className="small">Sur iPhone, commandez ici&nbsp;: même carte, mêmes prix.</p>
+          </div>
+          <Image src={appScreen} alt="L’application Mr. Burritos ouverte sur le composeur de tacos" sizes="(max-width: 800px) 250px, 300px" />
         </div>
       </section>
 
