@@ -73,7 +73,7 @@ export default function WebNavbar() {
   return (
     <>
       <div className="mb fixed top-0 inset-x-0 z-50">
-        <header className="bar flex items-center gap-3 sm:gap-5">
+        <header className={`bar flex items-center gap-3 sm:gap-5 ${inProgress ? 'busy' : ''}`}>
           <Link href="/" className="brand" aria-label="Mr. Burritos, accueil">
             <Image src={logo} alt="" sizes="50px" preload />
             <span>Mr. Burritos</span>

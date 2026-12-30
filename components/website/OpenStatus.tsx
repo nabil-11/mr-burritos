@@ -43,11 +43,11 @@ export default function OpenStatus({
         {dot}
         {state.open ? (
           <>
-            Ouvert<span className={`font-medium ${onBrand ? '' : 'text-muted-foreground'}`}> · jusqu&apos;à {state.at}</span>
+            Ouvert<span className={`until font-medium ${onBrand ? '' : 'text-muted-foreground'}`}> · jusqu&apos;à {state.at}</span>
           </>
         ) : (
           <>
-            Fermé<span className={`font-medium ${onBrand ? '' : 'text-muted-foreground'}`}> · ouvre à {state.at}</span>
+            Fermé<span className={`until font-medium ${onBrand ? '' : 'text-muted-foreground'}`}> · ouvre à {state.at}</span>
           </>
         )}
       </span>
