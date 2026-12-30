@@ -1,18 +1,25 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Phone, Star, BadgePercent, ListChecks, Radio, Navigation } from 'lucide-react'
-import HeroMedia from '@/components/website/HeroMedia'
+import { Star } from 'lucide-react'
 import HeroCta from '@/components/website/HeroCta'
+import HeroParallax from '@/components/website/HeroParallax'
+import OpenStatus from '@/components/website/OpenStatus'
+import TornEdge from '@/components/website/TornEdge'
+import TrackOrderLink from '@/components/website/TrackOrderLink'
 import WebsiteMenu from '@/components/website/WebsiteMenu'
-import { DoodleHeart } from '@/components/website/Doodles'
+import ZonePicker from '@/components/website/ZonePicker'
+import room from '@/components/website/kitchen/img/salle.webp'
+import plank from '@/components/website/kitchen/img/table.webp'
+import tacosCut from '@/components/website/kitchen/img/tacos.webp'
+import burritoRight from '@/components/website/kitchen/img/burritoR.webp'
+import burritoLeft from '@/components/website/kitchen/img/burritoL.webp'
 import { getBuilderCategories } from '@/lib/builder'
 import { getHomeStats, getReviewSummary, getTopSellers } from '@/lib/stats'
-import { OPENING_HOURS, PREP_MINUTES } from '@/lib/hours'
+import { OPENING_HOURS, PREP_MINUTES, hourGroups } from '@/lib/hours'
 import { WEB_PROMO } from '@/lib/promo'
 import { SITE, SITE_ADDRESS_LINE, SITE_URL, WHATSAPP_NUMBER } from '@/lib/site'
 import {
-  FREE_DELIVERY_FROM,
   REVIEWS_BLOCK_MIN,
   REVIEWS_MIN_DISPLAY,
   TOP_SELLERS,
@@ -98,12 +105,10 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
   )
 }
 
-/** Les trois promesses sous le hero — ce qui distingue la commande en ligne. */
-const PROMISES = [
-  { icon: ListChecks, text: 'Composez en 1 minute' },
-  { icon: BadgePercent, text: `${PROMO}, payez à la réception` },
-  { icon: Radio, text: 'Suivi en direct' },
-]
+/** Le parcours d'une commande, tel que le suivi le montre. */
+const STEPS = ['Envoyée', 'Confirmée', 'En cuisine', 'Prête', 'Livrée']
+
+const ICON = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
 export default async function HomePage() {
   const [categories, stats, reviews, topIds] = await Promise.all([
@@ -131,290 +136,180 @@ export default async function HomePage() {
   const showReviews = commented.length >= REVIEWS_BLOCK_MIN
   const orders = roundedOrders(stats.prepared)
 
-  const subtitle = [
-    tacosFrom !== null ? `Tacos dès ${formatDT(tacosFrom)} en ligne` : null,
-    FREE_DELIVERY_FROM ? `Livraison offerte dès ${formatDT(FREE_DELIVERY_FROM).replace(',00', '')}` : null,
-    'Paiement à la livraison',
-  ].filter(Boolean)
-
-  const proof = [
-    `${PROMO} en ligne`,
-    orders ? `+${fmtCount(orders)} commandes servies` : null,
-    `Prêt en ~${PREP_MINUTES} min`,
-  ].filter(Boolean) as string[]
+  const tel = `tel:${SITE.phone.replace(/\s/g, '')}`
 
   return (
-    <div className="overflow-x-clip">
+    <div className="mb overflow-x-clip pt-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(reviews)).replace(/</g, '\\u003c') }}
       />
 
-      {/* ── HERO ─────────────────────────────────────────────────────────
-          One picture, one promise, one button. The food fills the frame and
-          the words sit on its shadowed side, so they read in either theme.
-          Sur un téléphone, il reste compact (~440 px) : les catégories du
-          menu sont visibles dès le premier écran. */}
-      <section className="px-3 sm:px-4 pt-[4.5rem] sm:pt-20 pb-6 sm:pb-8">
-        <div className="relative max-w-6xl mx-auto overflow-hidden rounded-[1.75rem] sm:rounded-[2.25rem] bg-[#141414] min-h-[27.5rem] sm:min-h-[32rem] lg:min-h-[35rem] flex shadow-2xl shadow-black/20">
-          <div className="absolute inset-0 lg:left-[38%]">
-            <HeroMedia />
-          </div>
-          {/* Shadow on the text side: the bottom on a phone, the left on a desktop. */}
-          <div className="absolute inset-0 bg-linear-to-t from-[#141414] via-[#141414]/85 via-55% to-[#141414]/10 lg:hidden" />
-          <div className="absolute inset-0 hidden lg:block bg-linear-to-r from-[#141414] from-38% via-[#141414]/60 via-52% to-transparent to-75%" />
-
-          <div className="relative z-10 mt-auto lg:my-auto w-full px-5 pb-5 pt-20 sm:px-10 sm:pb-10 lg:p-14 lg:max-w-[40rem] text-white">
-            <p className="brush-tag brush-tag-yellow text-[10px] sm:text-[11px]">
-              Tacos · Burritos · Burgers — {SITE.neighbourhood}, {SITE.city}
+      {/* ── L'AFFICHE ────────────────────────────────────────────────────
+          La salle floue, une table en bois devant, les tacos posés dessus.
+          Photo de la salle et bois : polyhaven.com, CC0. */}
+      <section className="hero">
+        <Image className="salle" src={room} alt="" preload sizes="103vw" />
+        <Image className="plank" src={plank} alt="" sizes="100vw" loading="eager" />
+        <TornEdge color="#fa7d05" seed={54} />
+        <i className="ombre" />
+        <div className="wrap">
+          <div className="say">
+            <p className="brush">
+              Tacos, burritos et burgers à {SITE.neighbourhood}
             </p>
-
-            {/* Each line held whole: the marker face is wide, and "Composez-" /
-                "le." split at the hyphen on a phone. */}
-            <h1 className="font-display text-[2.2rem] leading-[1.02] sm:text-6xl lg:text-[4.25rem] mt-3 sm:mt-4">
-              <span className="block whitespace-nowrap">Composez-le.</span>
-              <span className="block whitespace-nowrap text-[#F5A800]">On le charge.</span>
+            <h1>
+              <span>Composez-le.</span>
+              <span>On le charge.</span>
             </h1>
-
-            <p className="mt-3 sm:mt-4 text-white/85 text-sm sm:text-lg max-w-md leading-snug sm:leading-relaxed">
-              {subtitle.join(' · ')}
+            <p className="sub">
+              Choisissez la taille, les viandes et les sauces. On s’occupe des frites et de la sauce fromagère maison.
             </p>
-
-            <div className="mt-4 sm:mt-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
+            <div className="acts">
               <HeroCta
-                href={tacos ? '#menu-tacos' : '#menu'}
-                openLabel={tacosFrom !== null ? `Composer mon tacos · dès ${formatDT(tacosFrom)}` : 'Composer mon tacos'}
+                href={tacos ? '#composer' : '#menu'}
+                openLabel={tacosFrom !== null ? `Composer mon tacos, dès ${formatDT(tacosFrom)}` : 'Composer mon tacos'}
               />
-              <a
-                href="#menu"
-                className="min-h-11 inline-flex items-center justify-center text-sm font-bold text-white/85 hover:text-white underline-offset-4 hover:underline"
-              >
-                ou voir tout le menu ↓
-              </a>
+              <a href="#menu">Voir tout le menu</a>
             </div>
-
-            {/* La preuve, sur une seule ligne et d'un seul style. */}
-            <p className="mt-3 sm:mt-5 text-xs sm:text-sm font-semibold text-white/75">
-              {proof.join(' · ')}
-              {showRating && (
-                <>
-                  {' · '}
-                  <Star size={13} className="inline -mt-0.5 fill-[#F5A800] text-[#F5A800]" aria-hidden /> {fmtRating(reviews.average)} (
-                  {reviews.count} avis)
-                </>
+            <ul className="facts">
+              <li>
+                <svg {...ICON}><path d="M5 19 19 5" /><circle cx="7.5" cy="7.5" r="2.6" /><circle cx="16.5" cy="16.5" r="2.6" /></svg>
+                {PROMO} en ligne
+              </li>
+              <li>
+                <svg {...ICON}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+                Prêt en {PREP_MINUTES}&nbsp;min environ
+              </li>
+              <li>
+                <svg {...ICON}><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /></svg>
+                Payez à la réception
+              </li>
+              {orders && (
+                <li>
+                  <svg {...ICON}><path d="m4 12.500 5 5L20 6.500" /></svg>
+                  +{fmtCount(orders)} commandes servies
+                </li>
               )}
-            </p>
+              {showRating && (
+                <li>
+                  <Star aria-hidden /> {fmtRating(reviews.average)} sur {reviews.count} avis
+                </li>
+              )}
+            </ul>
           </div>
         </div>
-
-        {/* Ce que la commande en ligne apporte, en trois mots. */}
-        <ul className="max-w-6xl mx-auto mt-3 grid grid-cols-3 gap-2 text-center">
-          {PROMISES.map((p) => (
-            <li
-              key={p.text}
-              className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl border border-border bg-card px-2 py-2.5 text-[11px] sm:text-sm font-bold text-foreground leading-tight"
-            >
-              <p.icon size={18} className="text-brand shrink-0" aria-hidden />
-              {p.text}
-            </li>
-          ))}
-        </ul>
+        <Image className="h-tac" src={tacosCut} alt="Trois tacos garnis de viande et de sauce" sizes="(max-width: 900px) 300px, 450px" loading="eager" />
+        <Image className="h-bur" src={burritoRight} alt="Un burrito grillé tenu en main, garni de riz, haricots, viande et fromage" sizes="(max-width: 900px) 240px, 510px" loading="eager" />
+        <svg className="doo" viewBox="0 0 32 32" stroke="#fff" style={{ right: '3%', top: '7%', width: 48 }} aria-hidden="true">
+          <path d="M16 27S5.500 20.800 4.200 13.900C3.300 9.300 6.200 5.600 10 5.800c2.800.1 4.800 2.200 6 4.600 1.200-2.400 3.400-4.600 6.200-4.600 3.800 0 6.400 3.800 5.400 8.200C26 20.900 16 27 16 27z" />
+        </svg>
+        <HeroParallax />
       </section>
 
-      {/* ── LE MENU ──────────────────────────────────────────────────────
-          Every dish on one scroll; the chips stay under the navbar, follow
-          the section being read and jump to any other. */}
-      <section id="menu" className="px-4 pb-20 scroll-mt-16">
-        <div className="max-w-6xl mx-auto">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-            <h2 className="font-display text-4xl sm:text-5xl text-foreground leading-tight">Le menu</h2>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-red-600 text-white px-3 py-1.5 text-xs font-black">
-              <BadgePercent size={14} aria-hidden /> {PROMO} sur toute commande en ligne, déduit au panier.
-            </p>
+      {/* ── LE COMPOSEUR, PUIS LA CARTE ──────────────────────────────── */}
+      {categories.length > 0 ? (
+        <WebsiteMenu categories={categories} topSellers={topSellers} />
+      ) : (
+        <section className="band menu" id="menu">
+          <TornEdge color="var(--paper)" seed={128} />
+          <div className="wrap" style={{ paddingBottom: 80 }}>
+            <h2>Le menu revient vite</h2>
+            <p style={{ margin: '14px 0 22px' }}>Il est momentanément indisponible. Appelez-nous pour commander.</p>
+            <a className="go hot" href={tel}>{SITE.phone}</a>
           </div>
+        </section>
+      )}
 
-          {categories.length > 0 ? (
-            <WebsiteMenu categories={categories} topSellers={topSellers} />
-          ) : (
-            <div className="bg-card rounded-3xl border border-border p-10 text-center">
-              <p className="text-4xl mb-3">🌮</p>
-              <p className="font-bold text-foreground">Le menu est momentanément indisponible</p>
-              <p className="text-sm text-muted-foreground mt-2">
-                Appelez-nous au{' '}
-                <a href={`tel:${SITE.phone.replace(/\s/g, '')}`} className="font-bold text-brand underline underline-offset-4">
-                  {SITE.phone}
-                </a>{' '}
-                pour commander.
-              </p>
-            </div>
-          )}
-        </div>
+      {/* ── LIVRAISON ─────────────────────────────────────────────────── */}
+      <section className="band ship scroll-mt-16" id="livraison">
+        <TornEdge color="#f5a800" seed={165} />
+        <ZonePicker />
       </section>
 
-      {/* ── L'UNIVERS ─────────────────────────────────────────────────────
-          L'affiche de la boutique, entière : son lettrage court jusqu'aux
-          bords, elle est donc montrée à sa forme, jamais recadrée. */}
-      <section className="pb-20">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex items-end justify-between gap-4 mb-5">
-            <h2 className="font-display text-3xl sm:text-4xl text-foreground">L&apos;univers Mr. Burritos</h2>
-            <DoodleHeart className="doodle w-8 h-8 text-[#FF6B00] shrink-0 mb-1" />
-          </div>
-          <div className="overflow-hidden rounded-3xl border border-border shadow-lg shadow-black/10">
-            <Image
-              src="/hero-banner.jpg"
-              alt="Mr. Burritos — burritos, tacos, burgers, nachos, bowls et frites"
-              width={1600}
-              height={843}
-              sizes="(max-width: 1152px) 100vw, 1152px"
-              className="w-full h-auto"
-            />
+      {/* ── SUIVI ─────────────────────────────────────────────────────── */}
+      <section className="band night" id="suivi">
+        <TornEdge color="#15110e" seed={202} />
+        <div className="wrap">
+          <h2>Suivez-la jusqu’à la porte</h2>
+          <ol className="steps">
+            {STEPS.map((s) => (
+              <li key={s} className="ok">{s}</li>
+            ))}
+          </ol>
+          <div className="live">
+            <p>Dès que vous commandez, chaque étape s’affiche en direct sur votre téléphone.</p>
+            <TrackOrderLink className="ghost" label="Suivre ma commande" />
           </div>
         </div>
       </section>
 
       {/* ── ILS EN PARLENT ────────────────────────────────────────────────
           Seulement avec assez d'avis commentés pour que ce soit parlant ;
-          sinon une ligne, qui invite le premier client à écrire le sien. */}
-      <section className="px-4 pb-20">
-        <div className="max-w-6xl mx-auto">
-          {showReviews ? (
-            <div className="rounded-[2rem] border border-border bg-card p-6 sm:p-8">
-              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand">Ils en parlent</p>
-              {showRating && (
-                <p className="flex items-center gap-3 mt-2">
-                  <span className="font-display text-5xl text-foreground leading-none">{fmtRating(reviews.average)}</span>
+          sinon une ligne, plus bas, invite le premier client à écrire. */}
+      {showReviews && (
+        <section className="band said" id="avis">
+          <TornEdge color="var(--paper)" seed={276} />
+          <div className="wrap">
+            <h2>Ils en parlent</h2>
+            {showRating && (
+              <p className="note">
+                <b>{fmtRating(reviews.average)}</b>
+                <span>
+                  <Stars value={reviews.average} size={20} />
+                  <br />
+                  {reviews.count} avis
+                </span>
+              </p>
+            )}
+            <ul>
+              {commented.slice(0, 3).map((r, i) => (
+                <li key={i}>
+                  {`«\u00a0${r.comment}\u00a0»`}
                   <span>
-                    <Stars value={reviews.average} size={18} />
-                    <span className="block text-xs text-muted-foreground mt-1">
-                      {reviews.count} {reviews.count > 1 ? 'avis vérifiés' : 'avis vérifié'}
-                    </span>
+                    {r.name}, {r.rating} sur 5
                   </span>
-                </p>
-              )}
-              <div className="grid sm:grid-cols-3 gap-3 mt-6">
-                {commented.slice(0, 3).map((r, i) => (
-                  <figure key={i} className="rounded-2xl bg-background/60 border border-border p-4">
-                    <Stars value={r.rating} size={12} />
-                    <blockquote className="text-sm text-foreground mt-2 leading-relaxed line-clamp-4">« {r.comment} »</blockquote>
-                    <figcaption className="text-xs font-bold text-muted-foreground mt-2">— {r.name}</figcaption>
-                  </figure>
-                ))}
-              </div>
-              <div className="mt-5 text-right">
-                <Link href="/avis" className="inline-flex min-h-11 items-center text-sm font-black text-brand hover:underline underline-offset-4">
-                  Lire les avis &amp; laisser le vôtre →
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <Link
-              href="/avis"
-              className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3 text-sm font-bold text-foreground hover:border-[#F5A800] transition-colors"
-            >
-              <Star size={15} className="text-brand" aria-hidden /> Déjà goûté ? Laissez le premier avis →
-            </Link>
-          )}
-        </div>
-      </section>
+                </li>
+              ))}
+            </ul>
+            <Link href="/avis" className="ghost">Lire les avis et laisser le vôtre</Link>
+          </div>
+        </section>
+      )}
 
-      {/* ── NOUS TROUVER ──────────────────────────────────────────────────
-          Une carte statique plutôt qu'une carte interactive : pas de
-          bibliothèque ni de tuiles à charger, et les trois gestes qui
-          comptent — y aller, appeler, écrire. Les horaires sont dans le pied
-          de page. */}
-      <section id="infos" className="px-4 pb-20 scroll-mt-16">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="font-display text-3xl sm:text-4xl text-foreground mb-6">Nous trouver</h2>
-          <div className="isolate grid md:grid-cols-[1.2fr_1fr] rounded-3xl overflow-hidden border border-border bg-card">
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${SITE.lat},${SITE.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Voir ${SITE.name} sur Google Maps`}
-              className="relative block min-h-48 md:min-h-64 bg-[#ece6da] dark:bg-[#23211d] overflow-hidden"
-            >
-              {/* Un plan dessiné : des rues, un parc, l'épingle. Aucun chargement. */}
-              <svg aria-hidden viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full">
-                <rect x="250" y="20" width="110" height="70" rx="10" className="fill-[#cfe3c4] dark:fill-[#2c3a28]" />
-                <g className="stroke-white dark:stroke-[#3a3832]" strokeLinecap="round" fill="none">
-                  <path d="M-10 150 L410 120" strokeWidth="16" />
-                  <path d="M120 -10 L160 250" strokeWidth="12" />
-                  <path d="M-10 60 L240 80" strokeWidth="8" />
-                  <path d="M280 250 L330 100 L410 90" strokeWidth="8" />
-                  <path d="M40 250 L70 160" strokeWidth="6" />
-                </g>
-              </svg>
-              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full flex flex-col items-center">
-                <span className="rounded-full bg-[#141414] text-white text-xs font-black px-3 py-1.5 shadow-lg whitespace-nowrap">
-                  🌮 {SITE.name}
-                </span>
-                <MapPin size={34} className="-mt-1 text-[#FF6B00] fill-[#FF6B00]/25 drop-shadow" aria-hidden />
-              </span>
-            </a>
-
-            <div className="p-5 sm:p-6 flex flex-col gap-4">
-              <div className="flex items-start gap-3">
-                <span className="w-10 h-10 rounded-full bg-[#F5A800]/12 grid place-items-center shrink-0">
-                  <MapPin size={17} className="text-brand" aria-hidden />
-                </span>
-                <div>
-                  <p className="font-black text-foreground">{SITE_ADDRESS_LINE}</p>
-                  {SITE.landmark && SITE.landmark !== SITE_ADDRESS_LINE && (
-                    <p className="text-muted-foreground text-sm">{SITE.landmark}</p>
-                  )}
-                  <p className="text-muted-foreground text-xs mt-0.5">Plus code {SITE.location}</p>
-                </div>
-              </div>
-
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${SITE.lat},${SITE.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-12 inline-flex items-center justify-center gap-2 bg-[#F5A800] hover:bg-[#FF6B00] text-black font-black px-6 rounded-2xl transition-colors text-sm"
-              >
-                <Navigation size={17} aria-hidden /> Itinéraire sur Google Maps
+      {/* ── NOUS TROUVER ──────────────────────────────────────────────── */}
+      <section className="band find scroll-mt-16" id="infos">
+        <TornEdge color="#ee6500" seed={239} />
+        <Image src={burritoLeft} alt="Un burrito ouvert tenu en main" sizes="(max-width: 800px) 84vw, 640px" />
+        <div className="wrap">
+          <div className="col">
+            <h2 className="sr-only">Nous trouver</h2>
+            <OpenStatus compact onBrand />
+            <address>
+              {SITE.address || SITE.neighbourhood},<br />
+              {SITE.city}
+            </address>
+            {SITE.landmark && SITE.landmark !== SITE_ADDRESS_LINE && <p style={{ fontWeight: 700 }}>{SITE.landmark}</p>}
+            <p style={{ fontWeight: 700 }}>Code Google Maps&nbsp;: {SITE.location}</p>
+            <ul className="hours">
+              {hourGroups().map((g) => (
+                <li key={g.days}>
+                  <span>{g.days}</span>
+                  <span>{g.label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="acts">
+              <a className="go" href={`https://www.google.com/maps/dir/?api=1&destination=${SITE.lat},${SITE.lng}`} target="_blank" rel="noopener noreferrer">
+                Itinéraire
               </a>
-              <div className={`grid gap-2 ${WHATSAPP_NUMBER ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <a
-                  href={`tel:${SITE.phone.replace(/\s/g, '')}`}
-                  className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground hover:border-[#F5A800] transition-colors"
-                >
-                  <Phone size={15} className="text-brand" aria-hidden /> Appeler
-                </a>
-                {WHATSAPP_NUMBER && (
-                  <a
-                    href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-11 flex items-center justify-center gap-2 rounded-xl border border-border text-sm font-black text-foreground hover:border-[#25D366] transition-colors"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-[#25D366]" aria-hidden /> WhatsApp
-                  </a>
-                )}
-              </div>
+              <a className="tel" href={tel}>{SITE.phone}</a>
+              {WHATSAPP_NUMBER && (
+                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              )}
+              {!showReviews && <Link href="/avis">Déjà goûté&nbsp;? Laissez un avis</Link>}
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* ── DERNIER APPEL ─────────────────────────────────────────────── */}
-      <section className="px-4 pb-24">
-        <div className="relative max-w-6xl mx-auto overflow-hidden rounded-[2rem] bg-linear-to-br from-[#FF6B00] via-[#F58A00] to-[#F5A800] px-6 py-10 sm:px-12 sm:py-12 text-black">
-          {/* The tacos again, tilted like a polaroid — the band's reason to be clicked. */}
-          <div className="hidden md:block absolute right-10 top-1/2 -translate-y-1/2 rotate-6 w-72 lg:w-80 aspect-4/3 rounded-3xl overflow-hidden border-[6px] border-white shadow-2xl shadow-black/30">
-            <Image src="/hero-tacos.jpg" alt="" fill sizes="320px" className="object-cover object-[58%_center]" />
-          </div>
-          <p className="font-display text-4xl sm:text-5xl leading-tight">Une petite faim ?</p>
-          <p className="mt-2 text-base sm:text-lg font-bold text-black/80 max-w-lg">
-            Votre commande en deux minutes, {PROMO} en ligne, et vous suivez sa préparation en direct.
-          </p>
-          <a
-            href="#menu"
-            className="mt-6 min-h-12 inline-flex items-center gap-2 bg-black text-white hover:bg-[#1A1A1A] font-black px-7 rounded-2xl transition-colors"
-          >
-            Commander maintenant
-          </a>
         </div>
       </section>
     </div>

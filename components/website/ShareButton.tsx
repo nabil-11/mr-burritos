@@ -98,7 +98,7 @@ export default function ShareButton({
       onClick={share}
       aria-label={`Partager ${title}`}
       title={`Partager ${title}`}
-      className={`inline-flex items-center gap-1.5 transition-colors ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 transition-colors ${className}`}
     >
       {done ? <Check size={14} /> : <Share2 size={14} />}
       {label && <span>{label}</span>}

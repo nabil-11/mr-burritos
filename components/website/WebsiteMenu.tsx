@@ -6,20 +6,24 @@ import { ArrowRight, Flame, Minus, Plus, Sparkles } from 'lucide-react'
 import { useCart } from '@/contexts/CartContext'
 import { useOpenState } from '@/hooks/useOpenState'
 import { configuredPrice, groupSupplements } from '@/lib/supplements'
-import { AFTER_ADD_PROMPT, COMPOSER_PILLS } from '@/lib/commerce'
+import { AFTER_ADD_PROMPT, COMPOSER_PILLS, SIGNATURE_CATEGORY_SLUG } from '@/lib/commerce'
 import { formatDT } from '@/lib/format'
+import { WEB_PROMO } from '@/lib/promo'
 import { resolveExtras, resolveSignatures, type ResolvedSuggestion, type Signature } from '@/lib/menuExtras'
 import ProductBuilder, {
   BuilderCategory,
   BuilderPick,
   BuilderPreset,
   BuilderProduct,
-  categoryFrom,
   shortSize,
 } from './ProductBuilder'
 import Diaporama from './Diaporama'
 import DishSheet, { dishName, hasChoices } from './DishSheet'
+import MenuBoards from './MenuBoards'
 import MenuSheet from './MenuSheet'
+import TornEdge from './TornEdge'
+import Kitchen, { type KitchenHandle, type KitchenPreset } from './kitchen/Kitchen'
+import { kitchenModel } from './kitchen/model'
 import Photo from './Photo'
 import ShareButton from './ShareButton'
 import { addSuggestion } from './CartSuggestions'
@@ -31,6 +35,13 @@ const STICKY_OFFSET = 128
 const bannerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--banner-h')) || 0
 
+/** Une ligne du panier à remettre sur le plan de travail : depuis le panier de cette page, ou « /#modifier-… » depuis une autre. */
+export const EDIT_EVENT = 'mb:edit-line'
+const lineFromHash = (hash: string) => /^#modifier-([\w-]+)$/.exec(hash)?.[1] ?? null
+
+const promoText = `${Math.round(WEB_PROMO.rate * 100)}\u00a0%`
+const VIEW_CART = (open: (v: boolean) => void) => ({ action: { label: 'Voir le panier', onClick: () => open(true) } })
+
 /** "#menu-tacos" → "tacos". */
 const slugFromHash = (hash: string) => /^#menu-([\w-]+)$/.exec(hash)?.[1] ?? null
 
@@ -39,18 +50,17 @@ type Sheet =
   | { kind: 'dish'; category: BuilderCategory; product: BuilderProduct; nonce: number }
 
 /**
- * The whole menu on one scroll, the way a delivery app shows it: every dish
- * with its photo and price is on the page, and the chip row under the navbar
- * follows the section being read and jumps to any other.
+ * The whole menu on one scroll. Tacos and burritos lead, on the worktop where
+ * they are composed (kitchen/Kitchen) ; then « Les plus commandés », then one
+ * poster per family, and the chip row under the navbar follows the section
+ * being read. A dish with nothing to choose goes straight to the basket from
+ * its "+", qui devient un −1+ dès qu'il est dans le panier.
  *
- * Tacos and burritos lead, as the cards that open the composer — chaque taille
- * de leur tableau ouvre directement sur les viandes, et les tacos signatures
- * s'ajoutent d'un geste. Puis « Les plus commandés », puis tout le reste en
- * cartes. A dish with nothing to choose goes straight to the basket from its
- * "+", qui devient un −1+ dès qu'il est dans le panier.
+ * Une carte que le plan de travail ne sait pas montrer (voir kitchen/model)
+ * retrouve les cartes « À composer » et leur composeur pas à pas.
  *
- * Shared links keep working: "/#menu-tacos" opens the composer, "/#menu-burgers"
- * scrolls to the burgers.
+ * Shared links keep working: "/#menu-burritos" opens the composer on burritos,
+ * "/#menu-burgers" scrolls to the burgers.
  */
 export default function WebsiteMenu({
   categories,
@@ -60,20 +70,28 @@ export default function WebsiteMenu({
   /** Identifiants des produits les plus commandés, du premier au dernier. */
   topSellers?: string[]
 }) {
-  const { items, addItem, updateQty, setDrawerOpen } = useCart()
+  const { items, addItem, updateQty, setDrawerOpen, hydrated } = useCart()
   const openState = useOpenState()
   const closedUntil = openState && !openState.open ? openState.at : null
   const [sheet, setSheet] = useState<Sheet | null>(null)
   // Kept apart from `sheet` so the content stays drawn while the sheet slides out.
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [active, setActive] = useState<string | null>(categories[0]?.slug ?? null)
+  const [active, setActive] = useState<string | null>(null)
   const chipsRef = useRef<HTMLElement>(null)
   const nonce = useRef(0)
+  const kitchenRef = useRef<KitchenHandle>(null)
 
   const featured = categories.filter((c) => c.base)
   const others = categories.filter((c) => !c.base)
   const extras = useMemo(() => resolveExtras(categories), [categories])
   const signatures = useMemo(() => resolveSignatures(categories), [categories])
+  const kitchen = useMemo(() => kitchenModel(categories), [categories])
+  // Les signatures, plus « prêtes d'avance » que commandées d'un geste : elles se posent sur la galette.
+  const presets = useMemo<KitchenPreset[]>(() => {
+    const tacos = categories.find((c) => c.slug === SIGNATURE_CATEGORY_SLUG)?.base
+    if (!tacos) return []
+    return signatures.map((s) => ({ name: s.name, productId: tacos._id, supplements: [s.size, ...s.meats, ...s.sauces] }))
+  }, [categories, signatures])
   const topSet = useMemo(() => new Set(topSellers), [topSellers])
 
   /** How many of each product are already in the basket, for the card badges. */
@@ -119,6 +137,22 @@ export default function WebsiteMenu({
     [addItem, setDrawerOpen, extras, hasDrink]
   )
 
+  /** Un wrap sorti du plan de travail, avec sa photo ; `replaces` met à jour une ligne du panier. */
+  const addComposed = (pick: BuilderPick, image: string | null, replaces: string | null) => {
+    const old = replaces ? items.find((i) => i.id === replaces) : undefined
+    if (old) updateQty(old.id, old.quantity - 1)
+    addItem({
+      productId: pick.product._id,
+      name: pick.product.name,
+      price: pick.product.price,
+      image: image ?? pick.product.image,
+      quantity: pick.quantity,
+      selectedSupplements: pick.supplements,
+      notes: old?.notes ?? '',
+    })
+    toast.success(old ? 'Votre panier est à jour' : `${pick.label} ajouté`, VIEW_CART(setDrawerOpen))
+  }
+
   const openComposer = useCallback((category: BuilderCategory, preset?: BuilderPreset) => {
     setSheet({ kind: 'composer', category, preset, nonce: ++nonce.current })
     setSheetOpen(true)
@@ -156,6 +190,22 @@ export default function WebsiteMenu({
     })
   }
 
+  // À l'arrivée sur la page, d'un coup : la scène 3D se charge au même moment et figerait un défilement en route.
+  const scrollToKitchen = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const el = document.getElementById(innerWidth < 1080 ? 'counter' : 'composer')
+    if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64 - bannerHeight()), behavior })
+  }, [])
+
+  /** Composer ce wrap : sur le plan de travail, ou dans le composeur pas à pas. */
+  const compose = useCallback(
+    (category: BuilderCategory, behavior?: ScrollBehavior) => {
+      if (!kitchen) return openComposer(category)
+      kitchenRef.current?.openBase(category.slug)
+      scrollToKitchen(behavior)
+    },
+    [kitchen, openComposer, scrollToKitchen]
+  )
+
   const scrollToSection = useCallback((slug: string) => {
     const el = document.getElementById(`menu-${slug}`)
     if (!el) return
@@ -169,34 +219,54 @@ export default function WebsiteMenu({
   // Deep links: on arrival and whenever a "#menu-…" link is followed. The hash
   // is cleared once read, so the same link works a second time.
   useEffect(() => {
-    const read = () => {
+    const read = (behavior?: ScrollBehavior) => {
       const slug = slugFromHash(window.location.hash)
       const category = slug ? categories.find((c) => c.slug === slug) : undefined
       if (!category) return
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
-      scrollToSection(category.slug)
-      if (category.base) openComposer(category)
+      if (category.base) compose(category, behavior)
+      else scrollToSection(category.slug)
     }
-    const first = setTimeout(read, 0)
-    window.addEventListener('hashchange', read)
+    const first = setTimeout(() => read('instant'), 0)
+    const onHash = () => read()
+    window.addEventListener('hashchange', onHash)
     return () => {
       clearTimeout(first)
-      window.removeEventListener('hashchange', read)
+      window.removeEventListener('hashchange', onHash)
     }
-  }, [categories, openComposer, scrollToSection])
+  }, [categories, compose, scrollToSection])
+
+  // « Modifier » dans le panier : la ligne revient sur le plan de travail.
+  useEffect(() => {
+    if (!hydrated) return
+    const edit = (id: string, behavior?: ScrollBehavior) => {
+      const line = items.find((i) => i.id === id)
+      if (!line || !kitchenRef.current?.edit(line)) return
+      setDrawerOpen(false)
+      setTimeout(() => scrollToKitchen(behavior), 60)
+    }
+    const onEdit = (e: Event) => edit((e as CustomEvent<string>).detail)
+    window.addEventListener(EDIT_EVENT, onEdit)
+    const wanted = lineFromHash(window.location.hash)
+    if (wanted) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      edit(wanted, 'instant')
+    }
+    return () => window.removeEventListener(EDIT_EVENT, onEdit)
+  }, [hydrated, items, scrollToKitchen, setDrawerOpen])
 
   // Scroll-spy: the active chip is the last section whose top has passed under
   // the chip row. Side-by-side cards share a top; the first of them wins.
   // Above the first section, the first chip — not whichever was last.
   useEffect(() => {
     let frame = 0
-    const first = categories[0]?.slug ?? null
+    const first = (kitchen ? categories.find((c) => !c.base) : categories[0])?.slug ?? null
     const update = () => {
       frame = 0
       let best: string | null = null
       let bestTop = -Infinity
       const line = STICKY_OFFSET + bannerHeight() + 48
-      for (const el of document.querySelectorAll<HTMLElement>('[data-menu-section]')) {
+      for (const el of document.querySelectorAll<HTMLElement>('#menu [data-menu-section]')) {
         const top = el.getBoundingClientRect().top
         if (top <= line && top > bestTop + 1) {
           best = el.dataset.menuSection ?? null
@@ -213,7 +283,7 @@ export default function WebsiteMenu({
       window.removeEventListener('scroll', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [categories])
+  }, [categories, kitchen])
 
   // Keep the active chip in view. The row is scrolled directly: scrollIntoView
   // would fight the page's own smooth scroll in Chrome.
@@ -247,129 +317,111 @@ export default function WebsiteMenu({
     onRemove: () => removeOne(product._id),
   })
 
+  const chips = kitchen ? others : categories
+
   return (
-    <div>
-      <div className="sticky top-[calc(4rem+var(--banner-h,0px))] z-30 -mx-4 px-4 py-2 mb-6 bg-background/90 backdrop-blur-md border-b border-border/60">
-        <nav ref={chipsRef} aria-label="Catégories du menu" className="relative flex gap-2 overflow-x-auto scrollbar-hide">
-          {categories.map((c) => {
-            const on = active === c.slug
-            return (
+    <>
+      {kitchen && (
+        <Kitchen
+          ref={kitchenRef}
+          model={kitchen}
+          presets={presets}
+          offers={extras.upsell}
+          hasDrink={hasDrink}
+          onAdd={addComposed}
+          onOffer={(o) => {
+            addExtras(o, 1)
+            toast.success(`${o.label} ajouté`, VIEW_CART(setDrawerOpen))
+          }}
+        />
+      )}
+
+      <section className="band menu" id="menu">
+        <TornEdge color="var(--paper)" seed={128} />
+        <div className="wrap top">
+          <h2>{kitchen ? 'Le reste de la carte' : 'Le menu'}</h2>
+          <p>Les {promoText} en ligne sont déduits au panier.</p>
+        </div>
+
+        {(topCards.length > 0 || (!kitchen && featured.length > 0)) && (
+          <div className="wrap">
+            {!kitchen && featured.length > 0 && (
+              <div className="mt-8 grid gap-4 sm:gap-5 sm:grid-cols-2 items-start">
+                {featured.map((cat) => (
+                  <div key={cat._id} className="space-y-4">
+                    <ComposerCard category={cat} count={inCart.get(cat.base!._id) ?? 0} onOpen={(preset) => openComposer(cat, preset)} />
+                    {signatures.length > 0 && cat.slug === 'tacos' && (
+                      <Signatures
+                        signatures={signatures}
+                        closed={!!closedUntil}
+                        onAdd={(sig) => addSignature(cat, sig)}
+                        onCustomize={(sig) =>
+                          openComposer(cat, {
+                            sizeId: sig.size._id,
+                            meatIds: sig.meats.map((m) => m._id),
+                            sauceIds: sig.sauces.map((s) => s._id),
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {topCards.length > 0 && (
+              <section aria-labelledby="menu-top" className="best">
+                <h3 id="menu-top">Les plus commandés</h3>
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                  {topCards.map(({ category, product }) =>
+                    category.base?._id === product._id ? (
+                      <DishCard
+                        key={product._id}
+                        product={product}
+                        emoji={category.emoji}
+                        image={category.gallery[0]}
+                        priceFrom
+                        {...stepperFor(category, product)}
+                        onOpen={() => compose(category)}
+                        onAdd={() => compose(category)}
+                      />
+                    ) : (
+                      <DishCard
+                        key={product._id}
+                        product={product}
+                        emoji={category.emoji}
+                        {...stepperFor(category, product)}
+                        onOpen={() => openDish(category, product)}
+                      />
+                    )
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        <nav ref={chipsRef} className="chips" aria-label="Catégories du menu">
+          <div>
+            {chips.map((c) => (
               <a
                 key={c._id}
                 href={`#menu-${c.slug}`}
                 data-slug={c.slug}
-                aria-current={on ? 'true' : undefined}
+                className={active === c.slug ? 'on' : undefined}
+                aria-current={active === c.slug ? 'true' : undefined}
                 onClick={(e) => {
                   e.preventDefault()
                   scrollToSection(c.slug)
                 }}
-                className={`shrink-0 min-h-11 flex items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors ${
-                  on ? 'bg-foreground text-background' : 'bg-card border border-border text-foreground hover:border-[#F5A800]'
-                }`}
               >
-                <span aria-hidden>{c.emoji}</span>
                 {c.name.fr}
               </a>
-            )
-          })}
-        </nav>
-      </div>
-
-      {featured.length > 0 && (
-        <div className="grid gap-4 sm:gap-5 sm:grid-cols-2 items-start">
-          {featured.map((cat) => (
-            <div key={cat._id} className="space-y-4">
-              <ComposerCard
-                category={cat}
-                count={inCart.get(cat.base!._id) ?? 0}
-                onOpen={(preset) => openComposer(cat, preset)}
-              />
-              {signatures.length > 0 && cat.slug === 'tacos' && (
-                <Signatures
-                  signatures={signatures}
-                  closed={!!closedUntil}
-                  onAdd={(sig) => addSignature(cat, sig)}
-                  onCustomize={(sig) =>
-                    openComposer(cat, {
-                      sizeId: sig.size._id,
-                      meatIds: sig.meats.map((m) => m._id),
-                      sauceIds: sig.sauces.map((s) => s._id),
-                    })
-                  }
-                />
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {topCards.length > 0 && (
-        <section aria-labelledby="menu-top" className="pt-12">
-          <h3 id="menu-top" className="font-display text-3xl sm:text-4xl text-foreground leading-none flex items-center gap-2">
-            <Flame size={26} className="text-[#FF6B00]" aria-hidden /> Les plus commandés
-          </h3>
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            {topCards.map(({ category, product }) =>
-              category.base?._id === product._id ? (
-                <DishCard
-                  key={product._id}
-                  product={product}
-                  emoji={category.emoji}
-                  image={category.gallery[0]}
-                  top
-                  priceFrom
-                  {...stepperFor(category, product)}
-                  onOpen={() => openComposer(category)}
-                  onAdd={() => openComposer(category)}
-                />
-              ) : (
-                <DishCard
-                  key={product._id}
-                  product={product}
-                  emoji={category.emoji}
-                  top
-                  {...stepperFor(category, product)}
-                  onOpen={() => openDish(category, product)}
-                />
-              )
-            )}
-          </div>
-        </section>
-      )}
-
-      {others.map((cat) => (
-        <section
-          key={cat._id}
-          id={`menu-${cat.slug}`}
-          data-menu-section={cat.slug}
-          className="scroll-mt-32 pt-12"
-          aria-labelledby={`menu-title-${cat.slug}`}
-        >
-          <header className="flex items-end justify-between gap-3 mb-4">
-            <div>
-              <h3 id={`menu-title-${cat.slug}`} className="font-display text-3xl sm:text-4xl text-foreground leading-none">
-                <span aria-hidden className="mr-2">{cat.emoji}</span>
-                {cat.name.fr}
-              </h3>
-              <p className="text-sm text-muted-foreground font-semibold mt-2">
-                {cat.products.length} choix · dès <span className="text-foreground">{formatDT(categoryFrom(cat))}</span>
-              </p>
-            </div>
-          </header>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {cat.products.map((p) => (
-              <DishCard
-                key={p._id}
-                product={p}
-                emoji={cat.emoji}
-                top={topSet.has(p._id)}
-                {...stepperFor(cat, p)}
-                onOpen={() => openDish(cat, p)}
-              />
             ))}
           </div>
-        </section>
-      ))}
+        </nav>
+
+        <MenuBoards categories={others} topSet={topSet} controls={stepperFor} onOpen={openDish} />
+      </section>
 
       <MenuSheet
         open={sheetOpen}
@@ -403,7 +455,7 @@ export default function WebsiteMenu({
           />
         )}
       </MenuSheet>
-    </div>
+    </>
   )
 }
 

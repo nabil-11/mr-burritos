@@ -1,3 +1,4 @@
+import './design.css'
 import CartShell from './CartShell'
 import WebNavbar from '@/components/website/Navbar'
 import Footer from '@/components/website/Footer'

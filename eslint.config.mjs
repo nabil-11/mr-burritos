@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Scène 3D et dessins du composeur : du code compact, vérifié par ses propres essais.
+    "components/website/kitchen/station.js",
+    "components/website/kitchen/foodArt.js",
   ]),
 ]);
 

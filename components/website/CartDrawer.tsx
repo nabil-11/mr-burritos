@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ShoppingBag, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCart } from '@/contexts/CartContext'
 import { useCartQuote } from '@/hooks/useCartQuote'
@@ -29,6 +30,8 @@ export default function CartDrawer() {
   const [pickup, setPickup] = useState(false)
   useEffect(() => {
     if (!drawerOpen) return
+    // « Tacos ajouté » n'a plus rien à dire une fois le panier ouvert, et cacherait son titre.
+    toast.dismiss()
     const id = setTimeout(() => setPickup(loadCustomer()?.type === 'pickup'), 0)
     return () => clearTimeout(id)
   }, [drawerOpen])
@@ -36,11 +39,11 @@ export default function CartDrawer() {
   return (
     <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
       <SheetContent side="right" className="data-[side=right]:w-full data-[side=right]:sm:max-w-md flex flex-col gap-0 p-0 bg-background">
-        <SheetHeader className="px-5 py-4 border-b border-border">
-          <SheetTitle className="flex items-center gap-2 text-foreground">
-            <ShoppingBag size={18} className="text-brand" /> Mon panier
+        <SheetHeader className="px-5 py-4 bg-[#fa7d05]">
+          <SheetTitle className="flex items-center gap-2 font-display text-3xl font-normal text-[#15110e]">
+            Votre panier
             {itemCount > 0 && (
-              <span className="ml-1 rounded-full bg-[#F5A800] text-black text-[11px] font-black px-2 py-0.5 tabular-nums">
+              <span className="ml-1 rounded-full bg-[#15110e] text-white font-sans text-sm font-black px-2.5 py-0.5 tabular-nums">
                 {itemCount}
               </span>
             )}
@@ -55,7 +58,7 @@ export default function CartDrawer() {
               Composez un tacos ou un burrito — {WEB_PROMO.badge} sur toute commande en ligne.
             </p>
             <Link
-              href="/#menu"
+              href="/#composer"
               onClick={close}
               className="mt-2 inline-flex items-center gap-2 bg-[#F5A800] hover:bg-[#FF6B00] text-black font-black px-5 py-2.5 rounded-full text-sm transition-colors"
             >

@@ -4,13 +4,14 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { ShoppingCart, PackageSearch } from 'lucide-react'
+import { PackageSearch } from 'lucide-react'
 import { useCart } from '@/contexts/CartContext'
 import CartDrawer from './CartDrawer'
 import TrackOrderDrawer from './TrackOrderDrawer'
 import OpenStatus from './OpenStatus'
 import { isFinal, type TrackedOrder } from '@/lib/orderProgress'
 import { loadOrders } from '@/lib/webMemory'
+import logo from './kitchen/img/logo.webp'
 
 /** Ouvre le tiroir « Suivre ma commande » depuis n'importe où (le pied de page, par exemple). */
 export const TRACK_EVENT = 'mb:track-order'
@@ -71,60 +72,45 @@ export default function WebNavbar() {
 
   return (
     <>
-      <nav className="fixed top-0 inset-x-0 z-50 bg-background/95 backdrop-blur-md border-b border-border">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-16 flex items-center gap-2 sm:gap-3">
-          <Link href="/" className="flex items-center gap-2 shrink-0 group min-h-11" aria-label="Mr. Burritos — accueil">
-            <span className="relative w-9 h-9 rounded-full overflow-hidden ring-2 ring-[#F5A800]/70 group-hover:ring-[#F5A800] transition-all">
-              <Image src="/logo.jpg" alt="" fill sizes="36px" className="object-cover" />
-            </span>
-            <span
-              className={`text-brand font-black text-[11px] sm:text-sm tracking-wider sm:tracking-widest leading-none whitespace-nowrap ${
-                inProgress ? 'hidden sm:block' : 'block'
-              }`}
-            >
-              MR. BURRITOS
-            </span>
+      <div className="mb fixed top-0 inset-x-0 z-50">
+        <header className="bar flex items-center gap-3 sm:gap-5">
+          <Link href="/" className="brand" aria-label="Mr. Burritos, accueil">
+            <Image src={logo} alt="" sizes="50px" preload />
+            <span>Mr. Burritos</span>
           </Link>
+          <OpenStatus compact onBrand />
 
-          <OpenStatus compact />
+          <nav className="links ml-auto" aria-label="Le site">
+            <Link href="/#composer">Composer</Link>
+            <Link href="/#menu">Le menu</Link>
+            <Link href="/#livraison">Livraison</Link>
+            <Link href="/#infos">Nous trouver</Link>
+            <Link href="/avis">Avis</Link>
+          </nav>
 
-          <div className="hidden md:flex items-center gap-1 ml-2 text-sm font-bold">
-            <Link href="/#menu" className="px-3 min-h-11 inline-flex items-center rounded-full text-muted-foreground hover:text-foreground transition-colors">
-              Menu
-            </Link>
-            <Link href="/avis" className="px-3 min-h-11 inline-flex items-center rounded-full text-muted-foreground hover:text-foreground transition-colors">
-              Avis
-            </Link>
-          </div>
-
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto min-[941px]:ml-0 flex items-center gap-2">
             {inProgress && (
               <button
+                type="button"
                 onClick={() => setTrackOpen(true)}
                 aria-label="Suivre ma commande"
-                className="min-w-11 min-h-11 flex items-center justify-center gap-2 text-foreground border border-border hover:border-[#F5A800]/60 font-bold px-3 rounded-full text-xs transition-colors"
+                className="min-w-11 min-h-11 flex items-center justify-center gap-2 border-2 border-[#15110e] font-bold px-3 rounded-[14px] text-sm"
               >
-                <PackageSearch size={16} className="text-brand" />
-                <span className="hidden sm:inline">Suivre ma commande</span>
+                <PackageSearch size={18} />
+                <span className="hidden sm:inline">Suivre</span>
               </button>
             )}
-
             <button
+              type="button"
+              className="bag"
               onClick={() => setDrawerOpen(true)}
               aria-label={count > 0 ? `Panier, ${count} article${count > 1 ? 's' : ''}` : 'Panier'}
-              className="relative min-w-11 min-h-11 flex items-center justify-center gap-2 bg-[#F5A800] hover:bg-[#FF6B00] text-black font-black px-3 sm:px-4 rounded-full text-sm transition-colors"
             >
-              <ShoppingCart size={16} />
-              <span className="hidden sm:inline">Panier</span>
-              {count > 0 && (
-                <span className="min-w-5 h-5 px-1 rounded-full bg-[#1A1A1A] text-white text-[11px] grid place-items-center font-black tabular-nums">
-                  {count}
-                </span>
-              )}
+              Panier <b>{count}</b>
             </button>
           </div>
-        </div>
-      </nav>
+        </header>
+      </div>
 
       <CartDrawer />
       <TrackOrderDrawer open={trackOpen} onClose={() => setTrackOpen(false)} />

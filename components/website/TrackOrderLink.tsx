@@ -7,10 +7,10 @@ import { TRACK_EVENT } from './Navbar'
  * bouton que si une commande de cet appareil est en cours ; celui-ci reste
  * toujours là, pour qui a commandé d'un autre téléphone.
  */
-export default function TrackOrderLink({ className = '' }: { className?: string }) {
+export default function TrackOrderLink({ className = '', label = 'Suivre une commande' }: { className?: string; label?: string }) {
   return (
     <button type="button" onClick={() => window.dispatchEvent(new Event(TRACK_EVENT))} className={className}>
-      Suivre une commande
+      {label}
     </button>
   )
 }

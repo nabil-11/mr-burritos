@@ -1,10 +1,14 @@
 'use client'
 
 import Image from 'next/image'
+import { usePathname, useRouter } from 'next/navigation'
 import { Minus, Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { CartItem, MAX_LINE_QTY, lineUnitPrice, useCart } from '@/contexts/CartContext'
 import { describeSupplements } from '@/lib/cartText'
 import { formatDT } from '@/lib/format'
+
+/** Un wrap composé porte une taille : lui seul peut revenir sur le plan de travail. */
+const isComposed = (item: CartItem) => item.selectedSupplements.some((s) => /^Taille\s/i.test(s.name.fr))
 
 export default function CartLine({
   item,
@@ -17,6 +21,12 @@ export default function CartLine({
   compact?: boolean
 }) {
   const { updateQty, removeItem } = useCart()
+  const router = useRouter()
+  const pathname = usePathname()
+  const edit = () => {
+    if (pathname === '/') window.dispatchEvent(new CustomEvent('mb:edit-line', { detail: item.id }))
+    else router.push(`/#modifier-${item.id}`)
+  }
   const details = describeSupplements(item.selectedSupplements)
   const lineTotal = lineUnitPrice(item) * item.quantity
 
@@ -42,6 +52,15 @@ export default function CartLine({
           </p>
         </div>
         {details && <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{details}</p>}
+        {!problem && isComposed(item) && (
+          <button
+            type="button"
+            onClick={edit}
+            className="min-h-11 -mb-2 text-xs font-bold text-brand underline underline-offset-4"
+          >
+            Modifier
+          </button>
+        )}
 
         {problem ? (
           <div className="mt-2 flex items-center justify-between gap-2">

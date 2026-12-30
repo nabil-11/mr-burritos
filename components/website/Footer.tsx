@@ -5,6 +5,7 @@ import ThemeToggle from '@/components/ThemeToggle'
 import { SITE, SITE_ADDRESS_LINE, WHATSAPP_NUMBER } from '@/lib/site'
 import { hourGroups } from '@/lib/hours'
 import TrackOrderLink from './TrackOrderLink'
+import logo from './kitchen/img/logo.webp'
 
 /** Le logo TikTok, absent de lucide. */
 function TikTokIcon({ size = 16 }: { size?: number }) {
@@ -31,20 +32,20 @@ export default function Footer() {
   ].filter((s) => s.href)
 
   return (
-    <footer className="bg-background border-t border-border text-foreground">
+    <footer className="dark bg-[#15110e] text-foreground">
       <div className="max-w-6xl mx-auto px-4 py-12">
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-10">
           <div>
             <div className="flex items-center gap-3 mb-4">
-              <div className="relative w-10 h-10 rounded-full overflow-hidden ring-2 ring-[#F5A800]/70">
-                <Image src="/logo.jpg" alt="" fill sizes="40px" className="object-cover" />
+              <div className="relative w-[72px] h-[72px] shrink-0">
+                <Image src={logo} alt="" fill sizes="72px" className="object-contain" />
               </div>
               <div>
-                <p className="text-brand font-black text-sm tracking-widest leading-none">
-                  MR. BURRITOS
+                <p className="font-display text-2xl leading-none">
+                  Mr. Burritos
                 </p>
-                <p className="text-muted-foreground text-[10px] tracking-widest uppercase mt-1">
+                <p className="text-muted-foreground text-sm mt-1.5">
                   {SITE.tagline}
                 </p>
               </div>

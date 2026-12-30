@@ -33,7 +33,7 @@ export default function CartBar() {
       {/* Keeps the footer's last line clear of the bar. */}
       <div className="h-20 sm:hidden" aria-hidden />
       <div
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-linear-to-t from-background via-background/95 to-transparent transition-opacity ${
+        className={`cart-bar sm:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-linear-to-t from-background via-background/95 to-transparent transition-opacity ${
           drawerOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
